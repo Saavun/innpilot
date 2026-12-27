@@ -10,7 +10,7 @@ export default async function Overview() {
     <>
       <Head title="Overview" note={`${config.name} · ${monthName(current.month, true)} · ${config.rooms} rooms, ${config.unavailable} unavailable`} />
       <KpiCards config={config} current={current} previous={previous} />
-      <div className="grid2">
+      <div className="grid2 lead">
         <section className="panel"><h2>Room revenue, last 12 months</h2><RevenueChart periods={periods} /></section>
         <section className="panel"><h2>Expense breakdown, {monthName(current.month)}</h2><ExpenseBreakdown period={current} /></section>
         <section className="panel">

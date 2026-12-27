@@ -10,7 +10,10 @@ export const monthName = (month: string, year = false) =>
 export function Head({ title, note, sample = true }: { title: string; note: string; sample?: boolean }) {
   return (
     <header className="i-head">
-      <div><h1>{title}</h1><p>{note}</p></div>
+      <div>
+        <p className="eyebrow">// {note}</p>
+        <h1>{title}</h1>
+      </div>
       {sample && <span className="badge">Sample data, not real hotel results</span>}
     </header>
   );
@@ -22,58 +25,64 @@ export function metricsFor(config: HotelConfig, p: Period) {
 
 export function KpiCards({ config, current, previous }: { config: HotelConfig; current: Period; previous: Period }) {
   const now = metricsFor(config, current), before = metricsFor(config, previous);
-  const delta = (a: number | null, b: number | null) => {
-    const c = a === null || b === null ? null : change(a, b);
-    return c === null ? '' : `${signed(c)} vs ${monthName(previous.month)}`;
-  };
-  const cards = [
-    ['Room revenue', whole(current.roomRevenueCents), delta(current.roomRevenueCents, previous.roomRevenueCents)],
-    ['Occupancy', percent(now.occupancy), delta(now.occupancy, before.occupancy)],
-    ['ADR', money(now.adrCents), delta(now.adrCents, before.adrCents)],
-    ['RevPAR', money(now.revparCents), delta(now.revparCents, before.revparCents)],
+  const cards: [string, string, number | null, number | null][] = [
+    ['Room revenue', whole(current.roomRevenueCents), current.roomRevenueCents, previous.roomRevenueCents],
+    ['Occupancy', percent(now.occupancy), now.occupancy, before.occupancy],
+    ['ADR', money(now.adrCents), now.adrCents, before.adrCents],
+    ['RevPAR', money(now.revparCents), now.revparCents, before.revparCents],
   ];
   return (
-    <dl className="grid4">
-      {cards.map(([label, value, note]) => (
-        <div key={label} className="panel kpi"><dt>{label}</dt><dd>{value}</dd><small>{note}</small></div>
-      ))}
+    <dl className="kpis">
+      {cards.map(([label, value, a, b]) => {
+        const moved = a === null || b === null ? null : change(a, b);
+        return (
+          <div key={label} className="kpi">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+            {moved !== null && <small><span className={moved < 0 ? 'down' : 'up'}>{signed(moved)}</span> vs {monthName(previous.month)}</small>}
+          </div>
+        );
+      })}
     </dl>
   );
 }
 
 export function RevenueChart({ periods }: { periods: Period[] }) {
-  const max = Math.max(...periods.map((p) => p.roomRevenueCents));
+  const max = Math.ceil(Math.max(...periods.map((p) => p.roomRevenueCents)) / 5_000_000) * 5_000_000;
+  const x = (i: number) => 52 + i * (530 / (periods.length - 1));
+  const y = (cents: number) => 262 - (cents / max) * 242;
+  const points = periods.map((p, i) => `${x(i)},${y(p.roomRevenueCents)}`).join(' ');
+  const last = periods.length - 1;
   return (
-    <svg className="bars" viewBox="0 0 600 230" width="100%" role="img"
+    <svg className="chart" viewBox="0 0 600 290" width="100%" role="img"
       aria-label={`Monthly room revenue, ${periods.map((p) => `${monthName(p.month, true)} ${whole(p.roomRevenueCents)}`).join(', ')}`}>
-      {[0.5, 1].map((f) => (
-        <g key={f}><line x1="44" x2="600" y1={200 - 180 * f} y2={200 - 180 * f} stroke="#e4e7ec" /><text x="0" y={204 - 180 * f}>${Math.round((max * f) / 100_000)}k</text></g>
+      <defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#2f5d50" stopOpacity=".18" /><stop offset="1" stopColor="#2f5d50" stopOpacity="0" /></linearGradient></defs>
+      {[0, 0.5, 1].map((f) => (
+        <g key={f}><line x1="44" x2="590" y1={y(max * f)} y2={y(max * f)} /><text x="0" y={y(max * f) + 4}>${Math.round((max * f) / 100_000)}k</text></g>
       ))}
-      {periods.map((p, i) => {
-        const height = (p.roomRevenueCents / max) * 180;
-        const x = 50 + i * (550 / periods.length);
-        return (
-          <g key={p.month}>
-            <rect className={i === periods.length - 1 ? '' : 'past'} x={x} y={200 - height} width={550 / periods.length - 10} height={height} rx="3" />
-            <text x={x + (550 / periods.length - 10) / 2} y="220" textAnchor="middle">{monthName(p.month)}</text>
-          </g>
-        );
-      })}
+      <polygon points={`${x(0)},262 ${points} ${x(last)},262`} fill="url(#fill)" />
+      <polyline points={points} />
+      <circle cx={x(last)} cy={y(periods[last].roomRevenueCents)} r="4.5" />
+      {periods.map((p, i) => <text key={p.month} x={x(i)} y="284" textAnchor="middle">{monthName(p.month)}</text>)}
     </svg>
   );
 }
 
+const SHADES = ['#2f5d50', '#5c8676', '#8a6f4d', '#bda580', '#cfd8d3'];
+
 export function ExpenseBreakdown({ period }: { period: Period }) {
   const total = totalExpenses(period);
+  const items = Object.entries(period.expensesCents);
   return (
     <>
-      {Object.entries(period.expensesCents).map(([name, cents]) => (
-        <div key={name}>
-          <p className="row"><span>{name}</span><span>{whole(cents)} · {percent((cents / total) * 100)}</span></p>
-          <div className="meter"><i style={{ width: `${(cents / total) * 100}%` }} /></div>
-        </div>
-      ))}
-      <p className="muted">Selected expenses: {whole(total)}. This is not total operating cost or profit.</p>
+      <p className="figure">{whole(total)}</p>
+      <div className="stack" aria-hidden="true">{items.map(([name, cents], i) => <i key={name} style={{ flexGrow: cents, background: SHADES[i % SHADES.length] }} />)}</div>
+      <ul className="legend">
+        {items.map(([name, cents], i) => (
+          <li key={name}><span><b style={{ background: SHADES[i % SHADES.length] }} />{name}</span><span>{whole(cents)}</span><em>{percent((cents / total) * 100)}</em></li>
+        ))}
+      </ul>
+      <p className="muted">Selected expenses only. This is not total operating cost or profit.</p>
     </>
   );
 }
