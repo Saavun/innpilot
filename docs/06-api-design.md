@@ -1,5 +1,7 @@
 # API design
 
+The first stage uses Next.js server actions that call the same services; the HTTP API below is still to be built.
+
 JSON over HTTPS under `/api/v1`. Sessions use an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. The organization comes from the session, never from the request body.
 
 | Method and path | Purpose | Permission |
