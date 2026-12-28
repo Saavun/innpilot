@@ -8,6 +8,7 @@ export function Shell({ title, eyebrow, user, error, children }: { title: string
         <Link href="/" className="font-serif text-2xl">InnPilot</Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-5 text-sm">
           <Link href="/">Overview</Link>
+          <Link href="/front-desk">Front desk</Link>
           <Link href="/calendar">Calendar</Link>
           <Link href="/reservations">Reservations</Link>
           <Link href="/rooms">Rooms</Link>
