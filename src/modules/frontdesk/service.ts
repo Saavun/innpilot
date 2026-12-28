@@ -18,13 +18,13 @@ export function taxCents(amountCents: number, rule: { percent: string | null; fl
   return Math.floor((amountCents * millionths + 50_000_000) / 100_000_000);
 }
 
-async function property(tx: Tx, actor: Actor) {
+export async function property(tx: Tx, actor: Actor) {
   const [p] = await tx.query<{ time_zone: string; cutoff: string; currency: string }>(
     `SELECT time_zone, business_day_cutoff::text AS cutoff, currency FROM properties WHERE id = $1`, [actor.propertyId]);
   return { ...p, today: businessDate(p.time_zone, p.cutoff) };
 }
 
-const taxRules = (tx: Tx, actor: Actor) => tx.query<TaxRule & Record<string, any>>(
+export const taxRules = (tx: Tx, actor: Actor) => tx.query<TaxRule & Record<string, any>>(
   `SELECT id, name, applies_to, percent::text AS percent, flat_cents::int AS flat_cents, effective_from::text AS "from", effective_to::text AS "to"
      FROM tax_rules WHERE property_id = $1 ORDER BY effective_from, name`, [actor.propertyId]);
 
@@ -58,18 +58,18 @@ export const endTaxRule = (db: Db, actor: Actor, id: string) => asActor(db, acto
   await tx.query(`UPDATE tax_rules SET effective_to = $3 WHERE id = $1 AND property_id = $2 AND effective_to IS NULL`, [id, actor.propertyId, today]);
 });
 
-interface StayRow {
+export interface StayRow {
   reservation_id: string; status: string; confirmation: string; guest: string; stay_id: string; room_type_id: string; type_name: string;
-  room_id: string | null; room: string | null; cleanliness: string | null; occupancy: string | null; arrival: string; departure: string;
+  room_id: string | null; room: string | null; cleanliness: string | null; occupancy: string | null; arrival: string; departure: string; adults: number;
 }
 
-async function findStay(tx: Tx, actor: Actor, reservationId: string, lock = false) {
+export async function findStay(tx: Tx, actor: Actor, reservationId: string, lock = false) {
   if (!/^[0-9a-f-]{36}$/i.test(reservationId)) throw new AppError('Stay not found.');
   if (lock) await tx.query(`SELECT 1 FROM reservations WHERE id = $1 FOR UPDATE`, [reservationId]);
   const [stay] = await tx.query<StayRow & Record<string, any>>(
     `SELECT r.id AS reservation_id, r.status, r.confirmation_number AS confirmation, g.first_name || ' ' || g.last_name AS guest,
             s.id AS stay_id, s.room_type_id, t.name AS type_name, s.room_id, rm.number AS room, rm.cleanliness, rm.occupancy,
-            s.arrival::text AS arrival, s.departure::text AS departure
+            s.arrival::text AS arrival, s.departure::text AS departure, s.adults
        FROM reservations r
        JOIN reservation_rooms s ON s.reservation_id = r.id
        JOIN guests g ON g.id = r.primary_guest_id
@@ -82,7 +82,7 @@ async function findStay(tx: Tx, actor: Actor, reservationId: string, lock = fals
 
 export interface Entry { id: string; date: string; type: string; code: string; description: string; cents: number; reversed: boolean; reverses: string | null }
 
-async function folioOf(tx: Tx, reservationId: string) {
+export async function folioOf(tx: Tx, reservationId: string) {
   const [folio] = await tx.query<{ id: string; status: string }>(`SELECT id, status FROM folios WHERE reservation_id = $1 LIMIT 1`, [reservationId]);
   if (!folio) return { folio: undefined, entries: [] as Entry[], balance: 0 };
   const entries = await tx.query<Entry & Record<string, any>>(
@@ -104,7 +104,7 @@ async function post(tx: Tx, actor: Actor, folioId: string, date: string, currenc
 }
 
 /** Posts room and tax for every booked night up to `through` that is not already on the folio. */
-async function postNights(tx: Tx, actor: Actor, stay: StayRow, folioId: string, through: string, currency: string) {
+export async function postNights(tx: Tx, actor: Actor, stay: StayRow, folioId: string, through: string, currency: string) {
   const rules = (await taxRules(tx, actor)).filter((r) => r.applies_to === 'room');
   const nights = await tx.query<{ date: string; cents: number }>(
     `SELECT stay_date::text AS date, rate_cents::int AS cents FROM reservation_nights WHERE reservation_room_id = $1 AND stay_date <= $2 ORDER BY stay_date`,
@@ -117,7 +117,7 @@ async function postNights(tx: Tx, actor: Actor, stay: StayRow, folioId: string, 
   }
 }
 
-const audit = (tx: Tx, a: Actor, action: string, id: string, after?: unknown) => tx.query(
+export const audit = (tx: Tx, a: Actor, action: string, id: string, after?: unknown) => tx.query(
   `INSERT INTO audit_logs (organization_id, property_id, user_id, action, entity_type, entity_id, after) VALUES ($1,$2,$3,$4,'reservation',$5,$6)`,
   [a.organizationId, a.propertyId, a.userId, action, id, after ? JSON.stringify(after) : null]);
 
@@ -134,7 +134,16 @@ export function getStay(db: Db, actor: Actor, reservationId: string) {
           AND NOT EXISTS (SELECT 1 FROM availability_blocks b WHERE b.room_id = r.id AND b.released_at IS NULL
                            AND daterange(b.starts_on, b.ends_on) && daterange($3::date, $4::date))
         ORDER BY r.number`, [stay.room_type_id, stay.stay_id, stay.arrival, stay.departure]);
-    return { ...stay, today, currency, rooms, ...(await folioOf(tx, reservationId)) };
+    // Any free room, of any type, for moving the guest.
+    const moveRooms = await tx.query<{ id: string; number: string; cleanliness: string; occupancy: string; type_name: string }>(
+      `SELECT r.id, r.number, r.cleanliness, r.occupancy, t.name AS type_name FROM rooms r JOIN room_types t ON t.id = r.room_type_id
+        WHERE r.property_id = $1 AND r.archived_at IS NULL AND r.service_state = 'in_service' AND r.id IS DISTINCT FROM $5::uuid AND t.max_occupancy >= $6
+          AND NOT EXISTS (SELECT 1 FROM reservation_rooms s WHERE s.room_id = r.id AND s.id <> $2 AND holds_inventory(s.status)
+                           AND daterange(s.arrival, s.departure) && daterange($3::date, $4::date))
+          AND NOT EXISTS (SELECT 1 FROM availability_blocks b WHERE b.room_id = r.id AND b.released_at IS NULL
+                           AND daterange(b.starts_on, b.ends_on) && daterange($3::date, $4::date))
+        ORDER BY (r.cleanliness IN ('dirty','cleaning')), r.number`, [actor.propertyId, stay.stay_id, stay.arrival, stay.departure, stay.room_id, stay.adults]);
+    return { ...stay, today, currency, rooms, moveRooms, ...(await folioOf(tx, reservationId)) };
   });
 }
 
@@ -245,7 +254,11 @@ export function checkOut(db: Db, actor: Actor, reservationId: string, unpaidReas
     const f = await openFolio(tx, actor, reservationId);
     const { stay, today } = f;
     // Every completed night is charged, and at least the first one.
-    const lastNight = today > stay.arrival ? addDays(today, -1) : stay.arrival;
+    let lastNight = today > stay.arrival ? addDays(today, -1) : stay.arrival;
+    // A night already on the bill (tonight's, at check-in or by the night audit) stays part of the stay.
+    const [{ posted }] = await tx.query<{ posted: string | null }>(
+      `SELECT max(business_date)::text AS posted FROM folio_entries WHERE folio_id = $1 AND code = 'room' AND entry_type = 'charge'`, [f.folioId]);
+    if (posted && posted > lastNight) lastNight = posted;
     await postNights(tx, actor, stay, f.folioId, lastNight, f.currency);
     const { balance } = await folioOf(tx, reservationId);
     if (balance !== 0) {
