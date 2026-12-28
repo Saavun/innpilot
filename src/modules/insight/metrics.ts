@@ -1,14 +1,17 @@
 // Pure calculations. Money is in integer cents.
 export interface Period {
   month: string;                 // YYYY-MM
-  days: number;
+  days: number;                  // days that have room figures
+  daysInMonth: number;
+  availableRoomNights: number;
   occupiedRoomNights: number;
   roomRevenueCents: number;
   expensesCents: Record<string, number>;
 }
 export interface HotelConfig { name: string; rooms: number; unavailable: number }
 
-export const availableRoomNights = (config: HotelConfig, days: number) => (config.rooms - config.unavailable) * days;
+export const daysInMonth = (month: string) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+export const complete = (p: Period) => p.days === p.daysInMonth;
 
 /** Returns null instead of dividing by zero. */
 export function kpis(occupied: number, revenueCents: number, available: number) {
@@ -18,20 +21,29 @@ export function kpis(occupied: number, revenueCents: number, available: number) 
     revparCents: available > 0 ? Math.round(revenueCents / available) : null,
   };
 }
+export const periodKpis = (p: Period) => kpis(p.occupiedRoomNights, p.roomRevenueCents, p.availableRoomNights);
 
 export const totalExpenses = (p: Period) => Object.values(p.expensesCents).reduce((a, b) => a + b, 0);
-export const change = (now: number, before: number) => (before ? ((now - before) / before) * 100 : null);
+export const change = (now: number, before: number) => (before ? ((now - before) / Math.abs(before)) * 100 : null);
+export const signed = (percent: number) => `${percent >= 0 ? '+' : ''}${percent.toFixed(1)}%`;
+
+/** The month before `month`, or the same month a year earlier with `back = 12`. */
+export function monthBefore(month: string, back = 1) {
+  return new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1 - back, 1)).toISOString().slice(0, 7);
+}
 
 export interface Alert { title: string; detail: string }
 
 /** Transparent rules that compare two periods. No model, no benchmarks. */
-export function alerts(config: HotelConfig, previous: Period, current: Period): Alert[] {
+export function alerts(previous: Period | undefined, current: Period): Alert[] {
   const found: Alert[] = [];
-  const occ = (p: Period) => kpis(p.occupiedRoomNights, p.roomRevenueCents, availableRoomNights(config, p.days)).occupancy ?? 0;
-  const drop = occ(previous) - occ(current);
-  if (drop >= 3) {
-    found.push({ title: 'Occupancy fell', detail: `${occ(previous).toFixed(1)}% to ${occ(current).toFixed(1)}%. Rule: a fall of 3 points or more.` });
+  if (!previous) return found;
+  const now = periodKpis(current).occupancy, before = periodKpis(previous).occupancy;
+  if (now !== null && before !== null && before - now >= 3) {
+    found.push({ title: 'Occupancy fell', detail: `${before.toFixed(1)}% to ${now.toFixed(1)}%. Rule: a fall of 3 points or more.` });
   }
+  // Totals are only comparable between whole months.
+  if (!complete(previous) || !complete(current)) return found;
   const revenueChange = change(current.roomRevenueCents, previous.roomRevenueCents) ?? 0;
   for (const [category, cents] of Object.entries(current.expensesCents)) {
     const costChange = change(cents, previous.expensesCents[category] ?? 0);
@@ -40,25 +52,4 @@ export function alerts(config: HotelConfig, previous: Period, current: Period): 
     }
   }
   return found;
-}
-
-export const signed = (percent: number) => `${percent >= 0 ? '+' : ''}${percent.toFixed(1)}%`;
-
-/** Reads the proposed import template: business_date,rooms_sold,room_revenue */
-export function parseDailyCsv(text: string) {
-  const [header, ...lines] = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
-  if (header?.trim().toLowerCase() !== 'business_date,rooms_sold,room_revenue') {
-    return { rows: [], errors: ['The first line must be: business_date,rooms_sold,room_revenue'] };
-  }
-  const rows: { date: string; sold: number; revenueCents: number }[] = [];
-  const errors: string[] = [];
-  const seen = new Set<string>();
-  lines.forEach((line, i) => {
-    const [date = '', sold = '', revenue = '', ...extra] = line.split(',').map((v) => v.trim());
-    const realDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
-    if (extra.length || !realDate || !/^\d{1,4}$/.test(sold) || !/^\d{1,7}(\.\d{1,2})?$/.test(revenue)) errors.push(`Line ${i + 2} is not valid.`);
-    else if (seen.has(date)) errors.push(`Line ${i + 2} repeats ${date}.`);
-    else { seen.add(date); rows.push({ date, sold: Number(sold), revenueCents: Math.round(Number(revenue) * 100) }); }
-  });
-  return { rows, errors };
 }

@@ -18,7 +18,8 @@ export function samplePeriods(config: HotelConfig): Period[] {
   return MONTHS.map(([month, days, occupancy, rate, expenses]) => {
     const occupied = Math.round(sellable * days * occupancy / 100);
     return {
-      month, days, occupiedRoomNights: occupied, roomRevenueCents: occupied * rate * 100,
+      month, days, daysInMonth: days, availableRoomNights: sellable * days,
+      occupiedRoomNights: occupied, roomRevenueCents: occupied * rate * 100,
       expensesCents: Object.fromEntries(CATEGORIES.map((c, i) => [c, Math.round(expenses[i] * scale) * 100_000])),
     };
   });
