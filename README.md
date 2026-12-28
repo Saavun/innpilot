@@ -14,7 +14,7 @@ Upload a CSV or Excel report, match the columns, check it and approve it. Occupa
 
 ## Front desk
 
-Rooms, availability, booking and a calendar that will not double-book. Check guests in and out, keep their bill, record payments and see which rooms need cleaning.
+Rooms, availability, booking and a calendar that will not double-book. Check guests in and out, keep their bill, record payments and see which rooms need cleaning. Extend a stay, move rooms, close the day with a night audit and invite staff by link.
 
 ![Reservation calendar with sample guests](docs/screens/calendar.png)
 
