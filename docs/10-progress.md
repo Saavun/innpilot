@@ -5,13 +5,13 @@
 - SQL migrations 0001 to 0004 with database tests.
 
 - Phase 1, first stage: sign-up and sign-in, roles enforced on every action, room types and rooms, guests, availability, booking, cancellation, calendar, overview.
-- InnSight first stage: seven pages with navigation, dashboard and charts on sample data, editable hotel configuration, local CSV check.
+- InnSight: seven pages, CSV and Excel imports with column matching, review, approval and undo, room count history, document storage, monthly CSV export. See [InnSight](11-innsight.md).
 
 ## Pending
 - Changing or extending a booking, moving rooms, guest search and merge screens.
 - Front desk, check-in and checkout.
 - Inviting staff (roles exist; there is no screen yet).
-- InnSight storage, imports and documents, after the [data model](11-innsight.md) is agreed.
+- InnSight: linking expense lines to documents, forecasting, a PMS connection.
 
 ## Known limits
 - Taxes are not calculated; prices are shown before tax. One base rate per room type.
@@ -22,4 +22,4 @@
 - Concurrency rules are enforced by constraints, but a true multi-connection load test needs a PostgreSQL server and is still to do (the test database runs one connection).
 
 ## Database changes
-- 0001 tenancy and inventory, 0002 reservations, 0003 billing and operations, 0004 isolation and roles.
+- 0001 tenancy and inventory, 0002 reservations, 0003 billing and operations, 0004 isolation and roles, 0005 InnSight data.
