@@ -8,7 +8,7 @@ A property management system for independent hotels, with **InnSight**, a financ
 
 ## InnSight
 
-Occupancy, ADR, RevPAR, revenue trend and expense breakdown for owners and managers.
+Upload a CSV or Excel report, match the columns, check it and approve it. Occupancy, ADR, RevPAR, revenue trend and expense breakdown update from your data, and any upload can be undone.
 
 ![InnSight overview dashboard showing sample data](docs/screens/insight.png)
 
@@ -49,6 +49,8 @@ The demo account is for your own machine. Do not run the seed on a shared server
 | [PGlite](https://github.com/electric-sql/pglite) | PostgreSQL with no server to install | Apache-2.0 |
 | [node-postgres](https://github.com/brianc/node-postgres) | PostgreSQL driver | MIT |
 | [Zod](https://github.com/colinhacks/zod) | Input validation | MIT |
+| [read-excel-file](https://gitlab.com/catamphetamine/read-excel-file) | Excel imports | MIT |
+| [write-excel-file](https://gitlab.com/catamphetamine/write-excel-file) | Excel test files | MIT |
 | [napi-rs argon2](https://github.com/napi-rs/node-rs) | Password hashing | MIT |
 | [TypeScript](https://github.com/microsoft/TypeScript) and [tsx](https://github.com/privatenumber/tsx) | Language and test runner | Apache-2.0, MIT |
 
