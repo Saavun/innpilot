@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireActor } from '../../lib/web';
 import { listStays } from '../../modules/reservations/service';
 import { shortDate } from '../../lib/dates';
@@ -22,7 +23,7 @@ export default async function Reservations({ searchParams }: { searchParams: Pro
           <tbody>
             {stays.map((s) => (
               <tr key={s.id}>
-                <td className="td"><span className="font-medium">{s.guest}</span><br /><span className="font-mono text-xs text-muted">{s.confirmation}</span></td>
+                <td className="td"><Link className="font-medium underline-offset-4 hover:underline" href={`/stays/${s.id}`}>{s.guest}</Link><br /><span className="font-mono text-xs text-muted">{s.confirmation}</span></td>
                 <td className="td">{shortDate(s.arrival)} to {shortDate(s.departure)}</td>
                 <td className="td">{s.room ?? 'Unassigned'} <span className="text-muted">{s.type_code}</span></td>
                 <td className="td">{formatCents(s.total_cents)}</td>
