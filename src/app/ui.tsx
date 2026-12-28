@@ -6,13 +6,15 @@ export function Shell({ title, eyebrow, user, error, children }: { title: string
     <div className="mx-auto max-w-5xl px-5 pb-16">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-5">
         <Link href="/" className="font-serif text-2xl">InnPilot</Link>
-        <nav aria-label="Main" className="flex flex-wrap items-center gap-5 text-sm">
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-3.5 text-sm">
           <Link href="/">Overview</Link>
           <Link href="/front-desk">Front desk</Link>
           <Link href="/calendar">Calendar</Link>
           <Link href="/reservations">Reservations</Link>
           <Link href="/rooms">Rooms</Link>
+          <Link href="/night-audit">Night audit</Link>
           <Link href="/insight">InnSight</Link>
+          <Link href="/team">Team</Link>
           <Link href="/reservations/new" className="button">New booking</Link>
           <form action={logoutAction}><button className="cursor-pointer text-muted">Sign out {user}</button></form>
         </nav>

@@ -2,6 +2,8 @@
 import { redirect } from 'next/navigation';
 import { requireActor, userMessage, withError } from '../lib/web';
 import { addCharge, addPayment, addTaxRule, checkIn, checkOut, endTaxRule, markClean, refund, reverseEntry } from '../modules/frontdesk/service';
+import { changeDates, moveRoom, reinstate } from '../modules/frontdesk/changes';
+import { runNightAudit } from '../modules/frontdesk/nightaudit';
 
 type Context = Awaited<ReturnType<typeof requireActor>>;
 const text = (form: FormData, key: string) => String(form.get(key) ?? '');
@@ -40,4 +42,16 @@ export async function addTaxAction(form: FormData) {
 }
 export async function endTaxAction(form: FormData) {
   await attempt('/rooms', ({ db, actor }) => endTaxRule(db, actor, text(form, 'id')));
+}
+export async function datesAction(form: FormData) {
+  await attempt(stayPath(form), ({ db, actor }) => changeDates(db, actor, text(form, 'id'), text(form, 'arrival'), text(form, 'departure')));
+}
+export async function moveAction(form: FormData) {
+  await attempt(stayPath(form), ({ db, actor }) => moveRoom(db, actor, text(form, 'id'), text(form, 'roomId'), text(form, 'reason'), form.get('override') === 'on'));
+}
+export async function reinstateAction(form: FormData) {
+  await attempt(stayPath(form), ({ db, actor }) => reinstate(db, actor, text(form, 'id')));
+}
+export async function nightAuditAction(form: FormData) {
+  await attempt('/night-audit', ({ db, actor }) => runNightAudit(db, actor, text(form, 'date')));
 }
