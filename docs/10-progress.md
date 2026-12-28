@@ -6,15 +6,17 @@
 
 - Phase 1, first stage: sign-up and sign-in, roles enforced on every action, room types and rooms, guests, availability, booking, cancellation, calendar, overview.
 - InnSight: seven pages, CSV and Excel imports with column matching, review, approval and undo, room count history, document storage, monthly CSV export. See [InnSight](11-innsight.md).
+- Front desk: check-in, checkout, guest bills (folios), payments and refunds recorded by hand, extra charges, reversals, hotel-set taxes and a list of rooms to clean.
 
 ## Pending
-- Changing or extending a booking, moving rooms, guest search and merge screens.
-- Front desk, check-in and checkout.
+- Changing or extending a booking or a stay, moving rooms, guest search and merge screens.
+- Night audit (today the booked night posts at check-in and the rest at checkout).
+- A payment processor. Payments are records only and no card data is stored.
 - Inviting staff (roles exist; there is no screen yet).
 - InnSight: linking expense lines to documents, forecasting, a PMS connection.
 
 ## Known limits
-- Taxes are not calculated; prices are shown before tax. One base rate per room type.
+- No tax is charged until the hotel enters its own rates, and no rate is built in. Booking prices are shown before tax. One base rate per room type.
 - Not production ready: no MFA, password reset, login rate limit by address, or security review. Load has not been tested, and the PostgreSQL server connection path has only been run through PGlite.
 - Availability counts are stored per room type and night; a bulk import must go through the reservation tables so triggers keep them correct.
 - Global auth tables are not yet separated into their own database role.
