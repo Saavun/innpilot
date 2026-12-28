@@ -5,7 +5,7 @@ import { AppError } from '../../../lib/context';
 import { CHARGES, getStay, METHODS } from '../../../modules/frontdesk/service';
 import { shortDate } from '../../../lib/dates';
 import { formatCents } from '../../../lib/money';
-import { chargeAction, checkInAction, checkOutAction, paymentAction, refundAction, reverseAction } from '../../desk-actions';
+import { chargeAction, checkInAction, checkOutAction, paymentAction, refundAction, reverseAction, datesAction, moveAction, reinstateAction } from '../../desk-actions';
 import { Field, Shell } from '../../ui';
 
 export default async function Stay({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
@@ -31,6 +31,14 @@ export default async function Stay({ params, searchParams }: { params: Promise<{
           </label>
           <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="override" />Manager override: room not ready</label>
           <button className="button">Check in</button>
+        </form>
+      )}
+
+      {stay.status === 'no_show' && (
+        <form action={reinstateAction} className="card flex flex-wrap items-center justify-between gap-3">
+          {hidden()}
+          <p className="text-sm text-muted">Marked as a no-show by the night audit. If the guest turns up, bring the booking back and check them in.</p>
+          <button className="button">Bring back booking</button>
         </form>
       )}
 
@@ -86,6 +94,34 @@ export default async function Stay({ params, searchParams }: { params: Promise<{
             <p className="text-sm text-muted">Charges every night stayed, closes the folio and marks the room dirty.</p>
             <Field label="Reason, only if leaving a balance" name="reason" />
             <button className="button">Check out</button>
+          </form>
+        </div>
+      )}
+      {(stay.status === 'confirmed' || open) && (
+        <div className="mt-6 grid items-start gap-4 md:grid-cols-2">
+          <form action={datesAction} className="card space-y-3">{hidden()}
+            <h2 className="text-xl">Change dates</h2>
+            {open
+              ? <><input type="hidden" name="arrival" value={stay.arrival} /><p className="text-sm text-muted">Extend or shorten. Booked nights keep their price; added nights use the current rate.</p></>
+              : <Field label="Arrival" name="arrival" type="date" defaultValue={stay.arrival} required />}
+            <Field label="Departure" name="departure" type="date" defaultValue={stay.departure} required />
+            <button className="button">Save dates</button>
+          </form>
+          <form action={moveAction} className="card space-y-3">{hidden()}
+            <h2 className="text-xl">Move room</h2>
+            {stay.moveRooms.length ? (
+              <>
+                <label className="block"><span className="label">New room</span>
+                  <select name="roomId" className="input" required>
+                    {stay.moveRooms.map((r) => <option key={r.id} value={r.id}>{r.number} · {r.type_name} · {r.occupancy === 'occupied' ? 'occupied' : r.cleanliness}</option>)}
+                  </select>
+                </label>
+                <Field label={open ? 'Reason' : 'Reason (optional)'} name="reason" required={open} />
+                {open && <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="override" />Manager override: room not ready</label>}
+                <p className="text-xs text-muted">The agreed nightly price does not change.</p>
+                <button className="button">Move</button>
+              </>
+            ) : <p className="text-sm text-muted">No other room is free for these dates.</p>}
           </form>
         </div>
       )}
