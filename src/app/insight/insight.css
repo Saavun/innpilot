@@ -58,3 +58,9 @@
   .kpi dd { font-size:1.7rem; }
   .grid2, .grid2.lead { grid-template-columns:minmax(0,1fr); }
 }
+.columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:0 1rem; }
+.actions { display:flex; gap:1.25rem; align-items:center; margin-top:1.25rem; }
+.insight .i-button:disabled { opacity:.45; cursor:not-allowed; }
+.insight .link { cursor:pointer; }
+.insight summary { cursor:pointer; color:var(--soft); }
+.row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem 1rem; font-size:.85rem; padding:.45rem 0; border-bottom:1px solid #efebe2; }
